@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>MandalaMind - Érzelmi Mandala Stúdió</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial,sans-serif;
+background:#f4f6f8;
+margin:0;
+padding:0;
+}
+
+header{
+background:#4a6fa5;
+color:white;
+padding:20px;
+text-align:center;
+}
+
+.container{
+max-width:1200px;
+margin:auto;
+padding:20px;
+}
+
+.card{
+background:white;
+padding:20px;
+margin-bottom:20px;
+border-radius:12px;
+box-shadow:0 2px 10px rgba(0,0,0,.1);
+}
+
+.controls{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+margin-bottom:15px;
+}
+
+button{
+padding:10px 15px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+.primary{
+background:#4a6fa5;
+color:white;
+}
+
+canvas{
+border-radius:50%;
+background:white;
+border:2px solid #ddd;
+max-width:100%;
+touch-action:none;
+}
+
+.gallery img{
+width:120px;
+margin:5px;
+border-radius:8px;
+cursor:pointer;
+}
+
+textarea{
+width:100%;
+height:80px;
+}
+
+select,input{
+padding:8px;
+}
+
+</style>
+</head>
+<body>
+
+<header>
+<h1>🌸 MandalaMind</h1>
+<p>Érzelmi mandalakészítő minden korosztálynak</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<h2>😊 Érzelem kiválasztása</h2>
+
+<select id="emotion">
+<option>Öröm</option>
+<option>Nyugalom</option>
+<option>Szeretet</option>
+<option>Remény</option>
+<option>Szomorúság</option>
+<option>Düh</option>
+<option>Energia</option>
+</select>
+
+<input type="color" id="color" value="#FFD700">
+
+<input type="range" id="brush" min="1" max="15" value="4">
+
+<button onclick="applyEmotionColor()">Színajánlás</button>
+
+</div>
+
+<div class="card">
+
+<h2>🎨 Mandala szerkesztő</h2>
+
+<canvas id="canvas" width="700" height="700"></canvas>
+
+<div class="controls">
+
+<button class="primary" onclick="savePNG()">PNG mentés</button>
+
+<button onclick="savePDF()">PDF export</button>
+
+<button onclick="clearCanvas()">Törlés</button>
+
+<button onclick="playRelax()">Relaxáció</button>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<h2>📔 Érzelemnapló</h2>
+
+<input id="title" placeholder="Mandala címe">
+
+<textarea id="note" placeholder="Mit érzel most?"></textarea>
+
+<button class="primary" onclick="saveJournal()">Mentés</button>
+
+<div id="entries"></div>
+
+</div>
+
+<div class="card">
+
+<h2>📊 Hangulatstatisztika</h2>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+<div class="card">
+
+<h2>🖼️ Galéria</h2>
+
+<div class="gallery" id="gallery"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+const centerX=350;
+const centerY=350;
+
+const slices=12;
+
+let drawing=false;
+
+function getPos(e){
+
+const rect=canvas.getBoundingClientRect();
+
+return{
+x:(e.touches?e.touches[0].clientX:e.clientX)-rect.left,
+y:(e.touches?e.touches[0].clientY:e.clientY)-rect.top
+};
+}
+
+function draw(x,y){
+
+const color=document.getElementById("color").value;
+const size=document.getElementById("brush").value;
+
+const dx=x-centerX;
+const dy=y-centerY;
+
+ctx.fillStyle=color;
+
+for(let i=0;i<slices;i++){
+
+const angle=(Math.PI*2/slices)*i;
+
+const rx=dx*Math.cos(angle)-dy*Math.sin(angle);
+const ry=dx*Math.sin(angle)+dy*Math.cos(angle);
+
+ctx.beginPath();
+ctx.arc(centerX+rx,centerY+ry,size,0,Math.PI*2);
+ctx.fill();
+
+ctx.beginPath();
+ctx.arc(centerX-rx,centerY+ry,size,0,Math.PI*2);
+ctx.fill();
+
+}
+}
+
+canvas.onmousedown=()=>drawing=true;
+canvas.onmouseup=()=>drawing=false;
+canvas.onmouseleave=()=>drawing=false;
+
+canvas.onmousemove=e=>{
+if(!drawing)return;
+const p=getPos(e);
+draw(p.x,p.y);
+};
+
+canvas.addEventListener("touchstart",()=>drawing=true);
+canvas.addEventListener("touchend",()=>drawing=false);
+
+canvas.addEventListener("touchmove",e=>{
+e.preventDefault();
+if(!drawing)return;
+const p=getPos(e);
+draw(p.x,p.y);
+});
+
+function clearCanvas(){
+ctx.clearRect(0,0,700,700);
+}
+
+function savePNG(){
+
+const link=document.createElement("a");
+link.download="mandala.png";
+link.href=canvas.toDataURL();
+link.click();
+
+saveToGallery(canvas.toDataURL());
+}
+
+async function savePDF(){
+
+const {jsPDF}=window.jspdf;
+
+const pdf=new jsPDF();
+
+pdf.text("MandalaMind",10,10);
+
+pdf.addImage(canvas.toDataURL(),"PNG",10,20,180,180);
+
+pdf.save("mandala.pdf");
+}
+
+function applyEmotionColor(){
+
+const emotion=document.getElementById("emotion").value;
+
+const map={
+"Öröm":"#FFD700",
+"Nyugalom":"#87CEEB",
+"Szeretet":"#FF69B4",
+"Remény":"#32CD32",
+"Szomorúság":"#4169E1",
+"Düh":"#FF0000",
+"Energia":"#FF8C00"
+};
+
+document.getElementById("color").value=map[emotion];
+}
+
+function saveJournal(){
+
+const item={
+date:new Date().toLocaleDateString(),
+emotion:document.getElementById("emotion").value,
+title:document.getElementById("title").value,
+note:document.getElementById("note").value
+};
+
+const data=JSON.parse(localStorage.getItem("journal")||"[]");
+
+data.push(item);
+
+localStorage.setItem("journal",JSON.stringify(data));
+
+loadJournal();
+updateChart();
+}
+
+function loadJournal(){
+
+const data=JSON.parse(localStorage.getItem("journal")||"[]");
+
+let html="";
+
+data.reverse().forEach(x=>{
+
+html+=`
+<div style="padding:10px;border-bottom:1px solid #ddd">
+<b>${x.title}</b><br>
+${x.date}<br>
+${x.emotion}<br>
+${x.note}
+</div>
+`;
+
+});
+
+document.getElementById("entries").innerHTML=html;
+}
+
+function updateChart(){
+
+const data=JSON.parse(localStorage.getItem("journal")||"[]");
+
+const counts={};
+
+data.forEach(x=>{
+counts[x.emotion]=(counts[x.emotion]||0)+1;
+});
+
+new Chart(
+document.getElementById("chart"),
+{
+type:"bar",
+data:{
+labels:Object.keys(counts),
+datasets:[{
+label:"Érzelmek",
+data:Object.values(counts)
+}]
+}
+}
+);
+
+}
+
+function saveToGallery(img){
+
+const gallery=
+JSON.parse(localStorage.getItem("gallery")||"[]");
+
+gallery.push(img);
+
+localStorage.setItem(
+"gallery",
+JSON.stringify(gallery)
+);
+
+loadGallery();
+}
+
+function loadGallery(){
+
+const gallery=
+JSON.parse(localStorage.getItem("gallery")||"[]");
+
+let html="";
+
+gallery.forEach(img=>{
+
+html+=`
+<img src="${img}">
+`;
+
+});
+
+document.getElementById("gallery").innerHTML=html;
+}
+
+function playRelax(){
+
+const audio=
+new Audio(
+"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+);
+
+audio.play();
+
+alert("Relaxációs hang elindítva.");
+}
+
+loadJournal();
+loadGallery();
+updateChart();
+
+</script>
+
+</body>
+</html>
